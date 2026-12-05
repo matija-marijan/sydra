@@ -162,11 +162,12 @@ def _create_speech_config(dataset_config):
             return_vad=True)
     else:
         path = Path(dataset_config["sources"]["speech_signals_dir"])
-        dataset_config["sources"]["speech_samples"] = [
-            str(p) for p in path.rglob("*.wav")
-        ] + [
-            str(p) for p in path.rglob("*.flac")
-        ]
+        # Sorted: rglob order depends on the filesystem, and random.choice over
+        # an unsorted list makes the same seed give different datasets per machine.
+        dataset_config["sources"]["speech_samples"] = sorted(
+            [str(p) for p in path.rglob("*.wav")]
+            + [str(p) for p in path.rglob("*.flac")]
+        )
 
 
 def _compute_angle_between_vectors(v1, v2, radians=True):
