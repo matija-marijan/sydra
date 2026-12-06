@@ -24,6 +24,8 @@ from .random.moving_source_config import generate_random_config_for_moving_sourc
 from .random.static_source_config import generate_random_config_for_static_source
 from .librispeech_dataset import LibriSpeechDataset
 
+CHUNK_SIZE = 50  # samples per joblib task
+
 
 def from_dict(dataset_config, dataset_sample_configs=None):
     if isinstance(dataset_config, DictConfig):
@@ -47,16 +49,19 @@ def from_dict(dataset_config, dataset_sample_configs=None):
                 as your 'acoustic_simulator'""")
             return
 
+    # (config, sample index, draw a random config?) per sample, in chunks: one joblib
+    # task per chunk, so the base config (incl. the speech file list) is pickled once
+    # per chunk rather than once per sample.
     if dataset_sample_configs is None:
-        dataset_sample_configs = Parallel(n_jobs=dataset_config["n_jobs"])(
-            delayed(generate_sample)(dataset_config, f"samples/{num_sample}")
-            for num_sample in tqdm(range(dataset_config["n_samples"]))
-        )
+        tasks = [(dataset_config, i, True) for i in range(dataset_config["n_samples"])]
     else:
-        dataset_sample_configs = Parallel(n_jobs=dataset_config["n_jobs"])(
-            delayed(generate_sample)(config, f"samples/{num_sample}", random=False)
-            for num_sample, config in tqdm(enumerate(dataset_sample_configs))
-        )
+        tasks = [(config, i, False) for i, config in enumerate(dataset_sample_configs)]
+    chunks = [tasks[k:k + CHUNK_SIZE] for k in range(0, len(tasks), CHUNK_SIZE)]
+    results = Parallel(n_jobs=dataset_config["n_jobs"])(
+        delayed(_generate_chunk)(chunk, dataset_config["random_seed"])
+        for chunk in tqdm(chunks, desc=f"{len(tasks)} samples, chunks of {CHUNK_SIZE}")
+    )
+    dataset_sample_configs = [config for chunk in results for config in chunk]
 
     print("Saving metadata...")
     save_dataset_metadata(dataset_sample_configs, output_dir,
@@ -75,6 +80,22 @@ def from_dict(dataset_config, dataset_sample_configs=None):
             config["dataset_dir"] = dataset_config["dataset_dir"] 
         
         from_dict(dataset_config, dataset_sample_configs)
+
+
+def _seed_sample(seed, num_sample):
+    """Seed both RNGs from (dataset seed, sample index). Each sample's draw (Python
+    `random`: room, RT60, positions, speech) and simulation noise (`np.random`) are then
+    independent of the other samples, so the dataset is identical for any n_jobs."""
+    random.seed(f"{seed}-{num_sample}")
+    np.random.seed([seed, num_sample])
+
+
+def _generate_chunk(tasks, seed):
+    configs = []
+    for config, num_sample, draw in tasks:
+        _seed_sample(seed, num_sample)
+        configs.append(generate_sample(config, f"samples/{num_sample}", random=draw))
+    return configs
 
 
 def generate_sample(base_config=None, output_dir=None, random=True):
