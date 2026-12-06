@@ -21,6 +21,7 @@ def pyroomacoustics_simulator(config):
                         - surface_absorptions
                         - snr_in_db
                         - ism_order
+                        - rt60_formula (optional, default "eyring")
 
     Returns:
         numpy.array: matrix containing one microphone signal per row
@@ -43,6 +44,7 @@ def pyroomacoustics_simulator(config):
             kwargs["materials"] = materials
         else:
             kwargs["rt60"] = float(config["rt60"])
+            kwargs["rt60_formula"] = config.get("rt60_formula", "eyring")
 
     room = ConnectedShoeBox(config["room_dims"],
                         fs=sr,

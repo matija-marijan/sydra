@@ -107,6 +107,7 @@ def generate_sample(base_config=None, output_dir=None, random=True):
             "signals_dir": output_dir,
             "sr": base_config["base_sampling_rate"],
             "ism_order": base_config["ism_order"],
+            "rt60_formula": base_config.get("rt60_formula", "eyring"),
             "acoustic_simulator": base_config["acoustic_simulator"],
             "mic_type": base_config["mics"]["mic_type"]
         })

@@ -43,6 +43,9 @@ min_mic_source_dist: 0.5 # Each source and microphone pair will be separated by 
 mask_delay: true # Trim the beginning of the signals to mask the null samples introduced by adding the delay
 ism_order: 17 # Number of reflections to simulate using the image source model. 17 is the same as used in 
               # https://ieeexplore.ieee.org/document/9306409
+              # null = auto order, ceil(c*rt60/min(R) - 1) (pyroomacoustics inverse_sabine rule),
+              # for either rt60_formula. Fixed-RT60 mode only (fork pyroomasync).
+rt60_formula: eyring # eyring | sabine: RT60 -> absorption. Only used in fixed-RT60 mode.
 n_jobs: 1 # Number of parallel jobs. Suggestion: set to number of cores in the machine
 random_seed: 0
 
