@@ -132,6 +132,8 @@ def generate_sample(base_config=None, output_dir=None, random=True):
             "acoustic_simulator": base_config["acoustic_simulator"],
             "mic_type": base_config["mics"]["mic_type"]
         })
+        if base_config.get("output_duration_in_seconds") is not None:
+            config["output_duration_in_seconds"] = base_config["output_duration_in_seconds"]
 
     # 2. Simulate microphone recordings using the config
 
@@ -140,6 +142,11 @@ def generate_sample(base_config=None, output_dir=None, random=True):
     elif config["acoustic_simulator"] == "gpuRIR":
         signals = gpu_rir_simulator(config)[0]
     
+    # 2.1. (Optional) Keep only the first seconds of the simulated recordings
+    output_duration = config.get("output_duration_in_seconds")
+    if output_duration is not None:
+        signals = signals[:, :, :int(output_duration*config["sr"])]
+
     # 3. Save signals on a provided output_dir
     if output_dir is not None:
         if "dataset_dir" in base_config and base_config["dataset_dir"] is not None:
